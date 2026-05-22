@@ -1,0 +1,20 @@
+# Web Framework
+Flask==3.0.3
+Flask-SQLAlchemy==3.1.1
+Werkzeug==3.0.3
+
+# MySQL Driver
+PyMySQL==1.1.1
+cryptography==42.0.8
+
+# ML / NLP
+scikit-learn==1.4.2
+numpy==1.26.4
+
+# Image Processing
+Pillow==10.3.0
+
+# Optional: CNN-based image classifier (much better accuracy)
+# Uncomment below and run: pip install torch torchvision
+# torch==2.3.0
+# torchvision==0.18.0

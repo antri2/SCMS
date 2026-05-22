@@ -1,0 +1,205 @@
+{% extends 'base.html' %}
+{% block title %}New Complaint — SCMS{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width:780px;">
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-primary text-white py-3">
+      <h5 class="mb-0 fw-700"><i class="bi bi-file-earmark-plus me-2"></i>Submit New Complaint</h5>
+      <p class="mb-0 small opacity-75">AI will auto-classify your complaint after submission.</p>
+    </div>
+    <div class="card-body p-4">
+      <form method="POST" action="{{ url_for('new_complaint') }}" enctype="multipart/form-data">
+
+        <!-- Organisation Live Search -->
+        <div class="mb-4">
+          <label class="form-label fw-600">Search &amp; Select Organisation <span class="text-danger">*</span></label>
+          <div class="org-search-wrapper position-relative">
+            <div class="input-group" id="orgInputGroup">
+              <span class="input-group-text bg-white"><i class="bi bi-search text-primary"></i></span>
+              <input type="text" id="orgSearchInput" class="form-control"
+                placeholder="Type org name, e.g. Municipal, Water, Health…" autocomplete="off"/>
+            </div>
+            <div id="orgDropdown" class="org-dropdown shadow-lg" style="display:none;">
+              <div id="orgResults"></div>
+              <div id="orgNoResults" class="org-noresult" style="display:none;">
+                <i class="bi bi-building-x me-2"></i>No organisations found.
+                <a href="{{ url_for('register') }}" class="ms-1 fw-600">Register one?</a>
+              </div>
+            </div>
+          </div>
+          <input type="hidden" name="org_id" id="orgIdInput" required/>
+          <div id="selectedOrgCard" class="selected-org-card mt-2" style="display:none;">
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <span id="selOrgBadge" class="badge me-2"></span>
+                <strong id="selOrgName"></strong>
+                <p id="selOrgDesc" class="text-muted small mb-0 mt-1"></p>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-danger ms-2" onclick="clearOrg()">
+                <i class="bi bi-pencil me-1"></i>Change
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-600">Complaint Title <span class="text-danger">*</span></label>
+          <input type="text" name="title" class="form-control"
+            placeholder="Brief title of your complaint" required maxlength="200"/>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-600">Description <span class="text-danger">*</span></label>
+          <textarea name="description" class="form-control" rows="5"
+            placeholder="Describe your complaint in detail. Mention location, date, and severity." required></textarea>
+          <div class="form-text"><i class="bi bi-info-circle me-1 text-primary"></i>More detail = better AI score.</div>
+        </div>
+
+        <div class="mb-4">
+          <label class="form-label fw-600">Attach Image <span class="text-muted">(optional)</span></label>
+          <input type="file" name="image" class="form-control" id="imageInput" accept=".png,.jpg,.jpeg,.gif,.bmp,.webp,.tiff,.tif,.heic,.heif,.jfif" onchange="previewImage(event)"/>
+          <div class="form-text"><i class="bi bi-info-circle me-1 text-primary"></i>Accepted: <strong>.png .jpg .jpeg .gif .bmp .webp .tiff .heic .jfif</strong> — max 16 MB. AI will analyse the image to detect category.</div>
+          <div id="imgPreviewBox" class="mt-2" style="display:none;">
+            <img id="imgPreview" src="#" alt="Preview" class="rounded img-thumbnail" style="max-height:200px;"/>
+          </div>
+        </div>
+
+        <div class="alert alert-info border-0 mb-4">
+          <i class="bi bi-robot me-2"></i>
+          <strong>AI runs automatically:</strong> Category · Sentiment · Priority Score · Image Detection
+        </div>
+
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-primary fw-700 px-4" id="submitBtn" disabled>
+            <i class="bi bi-send me-2"></i>Submit Complaint
+          </button>
+          <a href="{{ url_for('user_dashboard') }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<style>
+.org-dropdown {
+  position:absolute; top:100%; left:0; right:0;
+  background:#fff; border:1px solid #dee2e6;
+  border-radius:0 0 12px 12px; max-height:320px;
+  overflow-y:auto; z-index:1000;
+}
+.org-result-item {
+  display:flex; align-items:flex-start; gap:.75rem;
+  padding:.75rem 1rem; cursor:pointer;
+  border-bottom:1px solid #f3f4f6; transition:background .15s;
+}
+.org-result-item:hover { background:#eef2ff; }
+.org-result-item:last-child { border-bottom:none; }
+.org-result-icon {
+  width:38px; height:38px; border-radius:10px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.1rem; flex-shrink:0;
+}
+.org-result-name { font-weight:700; font-size:.95rem; color:#1a237e; }
+.org-result-desc { font-size:.8rem; color:#757575; margin-top:1px; }
+.org-noresult    { padding:1rem; text-align:center; color:#999; font-size:.9rem; }
+.selected-org-card {
+  background:#eef2ff; border:1px solid #c5cae9;
+  border-left:4px solid #1a237e; border-radius:10px; padding:.9rem 1rem;
+}
+.org-type-govt    { background:#dbeafe; color:#1e40af; }
+.org-type-company { background:#d1fae5; color:#065f46; }
+.org-type-org     { background:#fef3c7; color:#92400e; }
+</style>
+
+<script>
+let searchTimer = null;
+let allOrgs = [];
+
+fetch('/api/orgs/search?q=').then(r=>r.json()).then(d=>{ allOrgs=d; });
+
+const searchInput  = document.getElementById('orgSearchInput');
+const dropdown     = document.getElementById('orgDropdown');
+const resultsBox   = document.getElementById('orgResults');
+const noResultBox  = document.getElementById('orgNoResults');
+const orgIdInput   = document.getElementById('orgIdInput');
+const selectedCard = document.getElementById('selectedOrgCard');
+const submitBtn    = document.getElementById('submitBtn');
+
+function typeColor(t){ return t==='govt'?'org-type-govt':t==='company'?'org-type-company':'org-type-org'; }
+function typeIcon(t) { return t==='govt'?'bi-bank':t==='company'?'bi-briefcase':'bi-building'; }
+function typeBadge(t){ return t==='govt'?'bg-primary':t==='company'?'bg-success':'bg-warning text-dark'; }
+
+function renderResults(orgs){
+  resultsBox.innerHTML='';
+  if(orgs.length===0){
+    noResultBox.style.display='block'; resultsBox.style.display='none';
+  } else {
+    noResultBox.style.display='none'; resultsBox.style.display='block';
+    orgs.forEach(org=>{
+      const item=document.createElement('div');
+      item.className='org-result-item';
+      item.innerHTML=`
+        <div class="org-result-icon ${typeColor(org.type)}">
+          <i class="bi ${typeIcon(org.type)}"></i>
+        </div>
+        <div class="flex-grow-1">
+          <div class="org-result-name">${org.name}</div>
+          <div class="org-result-desc">
+            <span class="badge ${typeBadge(org.type)} me-1" style="font-size:.65rem">${org.type.toUpperCase()}</span>
+            ${org.description||''}
+          </div>
+        </div>
+        <i class="bi bi-arrow-right-circle text-muted mt-1"></i>`;
+      item.addEventListener('click',()=>selectOrg(org));
+      resultsBox.appendChild(item);
+    });
+  }
+  dropdown.style.display='block';
+}
+
+function selectOrg(org){
+  orgIdInput.value=org.id;
+  document.getElementById('selOrgName').textContent=org.name;
+  document.getElementById('selOrgDesc').textContent=org.description||'';
+  const badge=document.getElementById('selOrgBadge');
+  badge.textContent=org.type.toUpperCase();
+  badge.className=`badge ${typeBadge(org.type)}`;
+  selectedCard.style.display='block';
+  searchInput.closest('.input-group').style.display='none';
+  dropdown.style.display='none';
+  submitBtn.disabled=false;
+}
+
+function clearOrg(){
+  orgIdInput.value='';
+  searchInput.value='';
+  searchInput.closest('.input-group').style.display='flex';
+  selectedCard.style.display='none';
+  dropdown.style.display='none';
+  submitBtn.disabled=true;
+  searchInput.focus();
+}
+
+searchInput.addEventListener('focus',()=>renderResults(allOrgs));
+searchInput.addEventListener('input',()=>{
+  clearTimeout(searchTimer);
+  const q=searchInput.value.trim();
+  searchTimer=setTimeout(()=>{
+    fetch(`/api/orgs/search?q=${encodeURIComponent(q)}`).then(r=>r.json()).then(renderResults);
+  },200);
+});
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.org-search-wrapper'))dropdown.style.display='none';
+});
+
+function previewImage(e){
+  const file=e.target.files[0]; if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    document.getElementById('imgPreview').src=ev.target.result;
+    document.getElementById('imgPreviewBox').style.display='block';
+  };
+  reader.readAsDataURL(file);
+}
+</script>
+{% endblock %}

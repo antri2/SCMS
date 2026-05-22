@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+{% block title %}My Profile — SCMS{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width:680px;">
+
+  <h4 class="fw-800 mb-4"><i class="bi bi-person-circle me-2 text-primary"></i>My Profile</h4>
+
+  <div class="row g-4">
+
+    <!-- Profile Picture Card -->
+    <div class="col-12">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white py-3 fw-700">
+          <i class="bi bi-image me-2 text-primary"></i>Profile Picture
+        </div>
+        <div class="card-body p-4">
+          <div class="d-flex align-items-center gap-4 flex-wrap">
+
+            <!-- Current avatar -->
+            <div class="profile-avatar-lg" id="avatarPreviewWrap">
+              {% if user.profile_pic %}
+                <img src="{{ url_for('static', filename='uploads/' + user.profile_pic) }}"
+                     alt="Profile" class="profile-avatar-img" id="avatarImg"/>
+              {% else %}
+                <div class="profile-avatar-initials" id="avatarInitials">
+                  {{ user.name[0].upper() }}
+                </div>
+              {% endif %}
+            </div>
+
+            <div class="flex-grow-1">
+              <form method="POST" action="{{ url_for('profile') }}" enctype="multipart/form-data" id="picForm">
+                <label class="form-label fw-600 d-block">Upload New Picture</label>
+                <input type="file" name="profile_pic" class="form-control mb-2"
+                       accept=".png,.jpg,.jpeg,.gif,.bmp,.webp,.tiff,.tif,.heic,.heif,.jfif" onchange="previewPic(event)"/>
+                <div class="form-text mb-3"><i class="bi bi-info-circle me-1 text-primary"></i>Accepted: <strong>.png .jpg .jpeg .gif .bmp .webp .tiff .heic .jfif</strong> — max 16 MB.</div>
+                <button type="submit" class="btn btn-primary btn-sm fw-600 me-2">
+                  <i class="bi bi-cloud-upload me-1"></i>Save Picture
+                </button>
+              </form>
+
+              {% if user.profile_pic %}
+              <form method="POST" action="{{ url_for('remove_profile_pic') }}" class="d-inline mt-2">
+                <button type="submit" class="btn btn-outline-danger btn-sm fw-600"
+                        onclick="return confirm('Remove your profile picture?')">
+                  <i class="bi bi-trash me-1"></i>Remove
+                </button>
+              </form>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Account Info Card -->
+    <div class="col-12">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white py-3 fw-700">
+          <i class="bi bi-person me-2 text-primary"></i>Account Information
+        </div>
+        <div class="card-body p-4">
+          <form method="POST" action="{{ url_for('profile') }}">
+            <div class="mb-3">
+              <label class="form-label fw-600">Full Name</label>
+              <input type="text" name="name" class="form-control"
+                     value="{{ user.name }}" required/>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-600">Email Address</label>
+              <input type="email" class="form-control" value="{{ user.email }}" disabled/>
+              <div class="form-text">Email cannot be changed.</div>
+            </div>
+            <div class="mb-4">
+              <label class="form-label fw-600">Role</label>
+              <input type="text" class="form-control" value="{{ user.role.upper() }}" disabled/>
+            </div>
+            <button type="submit" class="btn btn-primary fw-700 px-4">
+              <i class="bi bi-check-circle me-2"></i>Update Name
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats Card -->
+    <div class="col-12">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white py-3 fw-700">
+          <i class="bi bi-bar-chart me-2 text-primary"></i>My Activity
+        </div>
+        <div class="card-body p-4">
+          <div class="row g-3 text-center">
+            {% set complaints = user.complaints %}
+            <div class="col-4">
+              <div class="dash-stat-card bg-primary text-white py-3">
+                <div class="stat-val">{{ complaints|length }}</div>
+                <div class="stat-lbl">Total</div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="dash-stat-card bg-warning text-dark py-3">
+                <div class="stat-val">{{ complaints|selectattr('status','equalto','Pending')|list|length }}</div>
+                <div class="stat-lbl">Pending</div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="dash-stat-card bg-success text-white py-3">
+                <div class="stat-val">{{ complaints|selectattr('status','equalto','Resolved')|list|length }}</div>
+                <div class="stat-lbl">Resolved</div>
+              </div>
+            </div>
+          </div>
+          <div class="mt-3 text-center">
+            <small class="text-muted">Member since {{ user.created_at.strftime('%d %B %Y') }}</small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<style>
+.profile-avatar-lg {
+  width: 100px; height: 100px; border-radius: 50%;
+  overflow: hidden; flex-shrink: 0;
+  border: 3px solid #e3e8f7;
+  box-shadow: 0 4px 16px rgba(26,35,126,.15);
+}
+.profile-avatar-img {
+  width: 100%; height: 100%; object-fit: cover;
+}
+.profile-avatar-initials {
+  width: 100%; height: 100%;
+  background: linear-gradient(135deg, #1a237e, #3949ab);
+  color: #ffb300;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 2.5rem; font-weight: 800; font-family: 'Poppins', sans-serif;
+}
+</style>
+
+<script>
+function previewPic(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const wrap = document.getElementById('avatarPreviewWrap');
+    wrap.innerHTML = `<img src="${ev.target.result}" class="profile-avatar-img" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"/>`;
+  };
+  reader.readAsDataURL(file);
+}
+</script>
+{% endblock %}

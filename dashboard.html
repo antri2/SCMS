@@ -1,0 +1,136 @@
+{% extends 'base.html' %}
+{% block title %}{{ org.name }} Dashboard — SCMS{% endblock %}
+{% block content %}
+<div class="container-fluid px-4 py-4">
+
+  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+      <span class="badge bg-{{ 'primary' if org.type=='govt' else 'success' if org.type=='company' else 'warning' }} mb-1">
+        {{ org.type.upper() }}
+      </span>
+      <h4 class="fw-800 mb-0">{{ org.name }}</h4>
+      <p class="text-muted mb-0">Complaint Management Dashboard</p>
+    </div>
+    <a href="{{ url_for('org_analytics') }}" class="btn btn-outline-primary fw-600">
+      <i class="bi bi-bar-chart-line me-2"></i>Analytics
+    </a>
+  </div>
+
+  <!-- Stats -->
+  <div class="row g-3 mb-4">
+    {% set scards = [
+      ('Total','bi-file-earmark-text','bg-primary',stats.total),
+      ('Pending','bi-hourglass-split','bg-warning',stats.pending),
+      ('In Progress','bi-arrow-repeat','bg-info',stats.in_progress),
+      ('Resolved','bi-check2-circle','bg-success',stats.resolved),
+      ('Critical','bi-exclamation-triangle','bg-danger',stats.critical),
+    ] %}
+    {% for label, icon, color, val in scards %}
+    <div class="col-6 col-md col-lg">
+      <div class="dash-stat-card {{ color }} text-white">
+        <i class="bi {{ icon }} fs-2 opacity-75"></i>
+        <div class="stat-val">{{ val }}</div>
+        <div class="stat-lbl">{{ label }}</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Category breakdown mini -->
+  {% if categories %}
+  <div class="row g-3 mb-4">
+    {% for cat, count in categories.items() %}
+    <div class="col-auto">
+      <span class="badge bg-secondary fs-6 px-3 py-2">{{ cat }}: {{ count }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Complaints list -->
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <h6 class="fw-700 mb-0"><i class="bi bi-list-ul me-2 text-primary"></i>Incoming Complaints</h6>
+      <div class="d-flex gap-2">
+        <select id="statusFilter" class="form-select form-select-sm w-auto" onchange="filterStatus()">
+          <option value="">All Status</option>
+          <option>Pending</option><option>In Progress</option><option>Resolved</option><option>Rejected</option>
+        </select>
+        <input type="text" id="searchInput" class="form-control form-control-sm w-auto" placeholder="Search…" oninput="filterTable()"/>
+      </div>
+    </div>
+    <div class="card-body p-0">
+      {% if complaints %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="complaintsTable">
+          <thead class="table-light">
+            <tr>
+              <th>#</th><th>Title</th><th>User</th><th>Category</th>
+              <th>Priority</th><th>Sentiment</th><th>Status</th><th>Date</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in complaints %}
+            <tr>
+              <td class="text-muted small">{{ c.id }}</td>
+              <td class="fw-600">{{ c.title[:35] }}{% if c.title|length>35 %}…{% endif %}</td>
+              <td class="small">{{ c.user.name }}</td>
+              <td><span class="badge bg-secondary">{{ c.category or 'General' }}</span></td>
+              <td>
+                <span class="badge
+                  {% if c.priority=='Critical' %}bg-danger
+                  {% elif c.priority=='High' %}bg-warning text-dark
+                  {% elif c.priority=='Medium' %}bg-info
+                  {% else %}bg-success{% endif %}">
+                  {{ c.priority or 'Low' }}
+                </span>
+              </td>
+              <td>
+                <span class="badge
+                  {% if c.sentiment=='Negative' %}bg-danger
+                  {% elif c.sentiment=='Positive' %}bg-success
+                  {% else %}bg-secondary{% endif %}">
+                  {{ c.sentiment or '—' }}
+                </span>
+              </td>
+              <td class="status-cell">
+                <span class="badge
+                  {% if c.status=='Resolved' %}bg-success
+                  {% elif c.status=='In Progress' %}bg-info
+                  {% elif c.status=='Rejected' %}bg-danger
+                  {% else %}bg-warning text-dark{% endif %}">
+                  {{ c.status }}
+                </span>
+              </td>
+              <td class="text-muted small">{{ c.created_at.strftime('%d %b %Y') }}</td>
+              <td>
+                <a href="{{ url_for('org_view_complaint', cid=c.id) }}" class="btn btn-sm btn-primary">
+                  <i class="bi bi-pencil-square"></i>
+                </a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-5">
+        <i class="bi bi-inbox fs-1 text-muted"></i>
+        <p class="text-muted mt-2">No complaints received yet.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+
+<script>
+function filterStatus(){
+  const val = document.getElementById('statusFilter').value.toLowerCase();
+  document.querySelectorAll('#complaintsTable tbody tr').forEach(row => {
+    const status = row.querySelector('.status-cell')?.textContent.trim().toLowerCase() || '';
+    row.style.display = (!val || status.includes(val)) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}
